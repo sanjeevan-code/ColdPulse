@@ -1,0 +1,86 @@
+// Prisma Schema for WatoFlow Backend
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Recipient {
+  id                 String              @id @default(uuid())
+  name               String
+  phone              String              @unique
+  email              String?
+  customData         String?             // Stored as JSON string for cross-database compatibility
+  status             String              @default("active") // active, invalid, unsubscribed
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+  campaignRecipients CampaignRecipient[]
+}
+
+model Campaign {
+  id              String              @id @default(uuid())
+  name            String
+  template        String
+  status          String              @default("draft") // draft, scheduled, sending, completed, failed, cancelled
+  totalRecipients Int                 @default(0)
+  validRecipients Int                 @default(0)
+  sentCount       Int                 @default(0)
+  failedCount     Int                 @default(0)
+  scheduledAt     DateTime?
+  startedAt       DateTime?
+  completedAt     DateTime?
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+  recipients      CampaignRecipient[]
+  apiEvents       ApiEvent[]
+}
+
+model CampaignRecipient {
+  id              String    @id @default(uuid())
+  campaignId      String
+  campaign        Campaign  @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  recipientId     String
+  recipient       Recipient @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+  renderedMessage String
+  status          String    @default("pending") // pending, sending, sent, failed, cancelled
+  error           String?
+  retryCount      Int       @default(0)
+  sentAt          DateTime?
+  updatedAt       DateTime  @updatedAt
+  messages        Message[]
+}
+
+model Message {
+  id                  String             @id @default(uuid())
+  campaignRecipientId String?
+  campaignRecipient   CampaignRecipient? @relation(fields: [campaignRecipientId], references: [id], onDelete: SetNull)
+  phone               String
+  message             String
+  status              String             @default("sent") // sent, failed
+  providerMessageId   String?
+  error               String?
+  sentAt              DateTime?          @default(now())
+  createdAt           DateTime           @default(now())
+}
+
+model ApiEvent {
+  id           String    @id @default(uuid())
+  campaignId   String?
+  campaign     Campaign? @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  type         String
+  status       String
+  responseCode Int?
+  errorMessage String?
+  createdAt    DateTime  @default(now())
+}
