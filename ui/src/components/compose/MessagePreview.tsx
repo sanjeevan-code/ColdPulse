@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import type { Recipient } from '../../types';
 import { apiService, type MessagePreviewItem } from '../../services/api';
+import { useCampaign } from '../../context/CampaignContext';
 import { ChevronLeft, ChevronRight, Smartphone, CheckCheck, RefreshCw } from 'lucide-react';
 import { Button } from '../common/Button';
 
@@ -10,6 +11,7 @@ interface MessagePreviewProps {
 }
 
 export const MessagePreview: React.FC<MessagePreviewProps> = ({ template, recipients }) => {
+  const { variableDefaults, recipientVariableOverrides } = useCampaign();
   const [currentIndex, setCurrentIndex] = useState<number>(0);
   const [previews, setPreviews] = useState<MessagePreviewItem[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(false);
@@ -24,7 +26,7 @@ export const MessagePreview: React.FC<MessagePreviewProps> = ({ template, recipi
       setIsLoading(true);
       try {
         const recipientIds = recipients.map((r) => r.id);
-        const data = await apiService.previewMessages(template, recipientIds);
+        const data = await apiService.previewMessages(template, recipientIds, variableDefaults, recipientVariableOverrides);
         setPreviews(data);
       } catch (err) {
         // Fallback gracefully
@@ -35,7 +37,7 @@ export const MessagePreview: React.FC<MessagePreviewProps> = ({ template, recipi
 
     const timer = setTimeout(fetchBackendPreview, 300);
     return () => clearTimeout(timer);
-  }, [template, recipients]);
+  }, [template, recipients, variableDefaults, recipientVariableOverrides]);
 
   const currentRecipient = recipients[currentIndex] || {
     id: 'sample-1',
@@ -57,14 +59,30 @@ export const MessagePreview: React.FC<MessagePreviewProps> = ({ template, recipi
     setCurrentIndex((prev) => (prev < recipients.length - 1 ? prev + 1 : 0));
   };
 
+  const renderClientFallback = () => {
+    let text = template;
+    const dataDict: Record<string, any> = {
+      name: currentRecipient.name,
+      phone: currentRecipient.phone,
+      email: currentRecipient.email || '',
+      course: currentRecipient.course || '',
+      date: currentRecipient.date || '',
+      ...(currentRecipient.customData || {}),
+      ...variableDefaults,
+    };
+
+    Object.entries(dataDict).forEach(([key, val]) => {
+      if (val !== undefined && val !== null && String(val).trim() !== '') {
+        const reg = new RegExp(`\\{\\{\\s*${key}\\s*\\}\\}`, 'g');
+        text = text.replace(reg, String(val));
+      }
+    });
+    return text;
+  };
+
   const renderedText = currentPreview
     ? (currentPreview.message || currentPreview.renderedMessage)
-    : template
-        .replace(/{{name}}/g, currentRecipient.name)
-        .replace(/{{phone}}/g, currentRecipient.phone)
-        .replace(/{{email}}/g, currentRecipient.email)
-        .replace(/{{course}}/g, currentRecipient.course)
-        .replace(/{{date}}/g, currentRecipient.date);
+    : renderClientFallback();
 
   return (
     <div className="bg-white rounded-2xl border border-gray-200 shadow-2xs p-6 flex flex-col justify-between h-full">

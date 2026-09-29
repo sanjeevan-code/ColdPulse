@@ -12,7 +12,14 @@ import { apiService, type MessagePreviewItem } from '../services/api';
 
 export const PreviewPage: React.FC = () => {
   const navigate = useNavigate();
-  const { recipients, template, campaignName, addToast } = useCampaign();
+  const {
+    recipients,
+    template,
+    campaignName,
+    variableDefaults,
+    recipientVariableOverrides,
+    addToast,
+  } = useCampaign();
 
   const [filter, setFilter] = useState<string>('all');
   const [search, setSearch] = useState<string>('');
@@ -30,7 +37,7 @@ export const PreviewPage: React.FC = () => {
       setIsLoadingPreviews(true);
       try {
         const recipientIds = recipients.map((r) => r.id);
-        const data = await apiService.previewMessages(template, recipientIds);
+        const data = await apiService.previewMessages(template, recipientIds, variableDefaults, recipientVariableOverrides);
         setBackendPreviews(data);
       } catch (err: any) {
         addToast('error', err.message || 'Failed to generate message previews from backend.');
@@ -40,7 +47,7 @@ export const PreviewPage: React.FC = () => {
     };
 
     fetchPreviews();
-  }, [recipients, template, addToast]);
+  }, [recipients, template, variableDefaults, recipientVariableOverrides, addToast]);
 
   const totalCount = recipients.length;
   const validCount = recipients.filter((r) => r.status === 'ready' || r.status === 'active').length;
@@ -173,14 +180,26 @@ export const PreviewPage: React.FC = () => {
               <tbody className="divide-y divide-gray-100 text-sm">
                 {filtered.map((r) => {
                   const prev = previewMap.get(r.id);
+                  let clientFallback = template;
+                  const dataDict: Record<string, any> = {
+                    name: r.name,
+                    phone: r.phone,
+                    email: r.email || '',
+                    course: r.course || '',
+                    date: r.date || '',
+                    ...(r.customData || {}),
+                    ...variableDefaults,
+                  };
+                  Object.entries(dataDict).forEach(([key, val]) => {
+                    if (val !== undefined && val !== null && String(val).trim() !== '') {
+                      const reg = new RegExp(`\\{\\{\\s*${key}\\s*\\}\\}`, 'g');
+                      clientFallback = clientFallback.replace(reg, String(val));
+                    }
+                  });
+
                   const renderedText = prev
                     ? (prev.message || prev.renderedMessage)
-                    : template
-                        .replace(/{{name}}/g, r.name)
-                        .replace(/{{phone}}/g, r.phone)
-                        .replace(/{{email}}/g, r.email)
-                        .replace(/{{course}}/g, r.course)
-                        .replace(/{{date}}/g, r.date);
+                    : clientFallback;
 
                   return (
                     <tr key={r.id} className="hover:bg-gray-50/60 transition-colors">

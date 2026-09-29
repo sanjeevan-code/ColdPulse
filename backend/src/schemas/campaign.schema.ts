@@ -5,6 +5,8 @@ export const createCampaignSchema = z.object({
   template: z.string().min(1, 'Template text is required'),
   recipientIds: z.array(z.string()).min(1, 'At least one recipient must be selected'),
   scheduledAt: z.string().datetime({ offset: true }).optional().nullable().or(z.string().optional().nullable()),
+  fallbackValues: z.record(z.string()).optional(),
+  recipientOverrides: z.record(z.record(z.string())).optional(),
 });
 
 export const campaignQuerySchema = z.object({

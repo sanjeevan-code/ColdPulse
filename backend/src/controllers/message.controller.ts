@@ -22,10 +22,10 @@ export class MessageController {
       });
     }
 
-    const { template, recipientIds } = parseResult.data;
+    const { template, recipientIds, fallbackValues, recipientOverrides } = parseResult.data;
     const recipients = await recipientService.getRecipientsByIds(recipientIds);
 
-    const previews = templateService.previewForRecipients(template, recipients as any);
+    const previews = templateService.previewForRecipients(template, recipients as any, fallbackValues, recipientOverrides);
 
     return reply.send({
       success: true,

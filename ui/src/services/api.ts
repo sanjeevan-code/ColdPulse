@@ -250,10 +250,15 @@ export const apiService = {
   },
 
   // Messages & Preview
-  async previewMessages(template: string, recipientIds: string[]): Promise<MessagePreviewItem[]> {
+  async previewMessages(
+    template: string,
+    recipientIds: string[],
+    fallbackValues?: Record<string, string>,
+    recipientOverrides?: Record<string, Record<string, string>>
+  ): Promise<MessagePreviewItem[]> {
     const response = await request<{ success: boolean; data: MessagePreviewItem[] }>('/api/messages/preview', {
       method: 'POST',
-      body: JSON.stringify({ template, recipientIds }),
+      body: JSON.stringify({ template, recipientIds, fallbackValues, recipientOverrides }),
     });
     return response.data;
   },
@@ -280,6 +285,8 @@ export const apiService = {
     template: string;
     recipientIds: string[];
     scheduledAt?: string | null;
+    fallbackValues?: Record<string, string>;
+    recipientOverrides?: Record<string, Record<string, string>>;
   }): Promise<Campaign> {
     const response = await request<{ success: boolean; data: any }>('/api/campaigns', {
       method: 'POST',

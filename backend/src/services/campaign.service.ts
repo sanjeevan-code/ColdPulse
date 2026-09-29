@@ -9,6 +9,8 @@ export interface CreateCampaignParams {
   template: string;
   recipientIds: string[];
   scheduledAt?: string | Date | null;
+  fallbackValues?: Record<string, string>;
+  recipientOverrides?: Record<string, Record<string, string>>;
 }
 
 export class CampaignService {
@@ -41,18 +43,18 @@ export class CampaignService {
     const renderedRecipients: Array<{ recipientId: string; renderedMessage: string; status: string }> = [];
 
     for (const rec of recipients) {
+      const overrides = params.recipientOverrides?.[rec.id] || {};
       const customDataObj = typeof rec.customData === 'string' ? JSON.parse(rec.customData) : (rec.customData || {});
 
-      const dataDict = {
+      const dataDict: Record<string, any> = {
         name: rec.name,
         phone: rec.phone,
         email: rec.email || '',
-        course: customDataObj.course || 'General Contact',
-        date: customDataObj.date || new Date().toLocaleDateString(),
         ...customDataObj,
+        ...overrides,
       };
 
-      const renderResult = renderTemplate(params.template, dataDict);
+      const renderResult = renderTemplate(params.template, dataDict, params.fallbackValues);
 
       renderedRecipients.push({
         recipientId: rec.id,
@@ -104,11 +106,11 @@ export class CampaignService {
         recipientId: rec.id,
         name: rec.name,
         phone: rec.phone,
-        renderedMessage: renderResult.rendered,
+        renderedMessage: cr.renderedMessage || renderResult.rendered,
         missingVariables: renderResult.missingVariables,
         phoneValid: phoneVal.valid,
         phoneError: phoneVal.error,
-        valid: phoneVal.valid && renderResult.missingVariables.length === 0,
+        valid: phoneVal.valid && (cr.renderedMessage ? true : renderResult.missingVariables.length === 0),
       };
     });
 

@@ -22,6 +22,14 @@ interface CampaignContextType {
   sendingLog: { id: string; name: string; phone: string; status: 'sent' | 'failed'; timestamp: string; error?: string }[];
   isSendingActive: boolean;
 
+  // Variable Defaults & Overrides
+  variableDefaults: Record<string, string>;
+  recipientVariableOverrides: Record<string, Record<string, string>>;
+  setVariableDefault: (varName: string, value: string) => void;
+  removeVariableDefault: (varName: string) => void;
+  setRecipientVariableOverride: (recipientId: string, varName: string, value: string) => void;
+  clearVariableDefaults: () => void;
+
   // Settings & Health
   settings: SettingsData | null;
   isConnected: boolean;
@@ -86,6 +94,40 @@ export const CampaignProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [sendingProgress, setSendingProgress] = useState<number>(0);
   const [sendingLog, setSendingLog] = useState<{ id: string; name: string; phone: string; status: 'sent' | 'failed'; timestamp: string; error?: string }[]>([]);
   const [isSendingActive, setIsSendingActive] = useState<boolean>(false);
+
+  // Variable Fallbacks & Recipient Overrides
+  const [variableDefaults, setVariableDefaults] = useState<Record<string, string>>({});
+  const [recipientVariableOverrides, setRecipientVariableOverrides] = useState<Record<string, Record<string, string>>>({});
+
+  const setVariableDefault = useCallback((varName: string, value: string) => {
+    const cleanVar = varName.replace(/^\{\{|\}\}$/g, '').trim();
+    setVariableDefaults((prev) => ({ ...prev, [cleanVar]: value }));
+  }, []);
+
+  const removeVariableDefault = useCallback((varName: string) => {
+    const cleanVar = varName.replace(/^\{\{|\}\}$/g, '').trim();
+    setVariableDefaults((prev) => {
+      const copy = { ...prev };
+      delete copy[cleanVar];
+      return copy;
+    });
+  }, []);
+
+  const setRecipientVariableOverride = useCallback((recipientId: string, varName: string, value: string) => {
+    const cleanVar = varName.replace(/^\{\{|\}\}$/g, '').trim();
+    setRecipientVariableOverrides((prev) => ({
+      ...prev,
+      [recipientId]: {
+        ...(prev[recipientId] || {}),
+        [cleanVar]: value,
+      },
+    }));
+  }, []);
+
+  const clearVariableDefaults = useCallback(() => {
+    setVariableDefaults({});
+    setRecipientVariableOverrides({});
+  }, []);
 
   // Toast Helper
   const addToast = useCallback((type: ToastMessage['type'], message: string) => {
@@ -252,6 +294,8 @@ export const CampaignProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         template,
         recipientIds: targetIds,
         scheduledAt,
+        fallbackValues: variableDefaults,
+        recipientOverrides: recipientVariableOverrides,
       });
 
       addToast('info', 'Starting campaign dispatch via Fastify backend...');
@@ -372,6 +416,12 @@ export const CampaignProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         sendingProgress,
         sendingLog,
         isSendingActive,
+        variableDefaults,
+        recipientVariableOverrides,
+        setVariableDefault,
+        removeVariableDefault,
+        setRecipientVariableOverride,
+        clearVariableDefaults,
         settings,
         isConnected,
         accountNumber,

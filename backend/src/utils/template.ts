@@ -29,9 +29,14 @@ export function extractTemplateVariables(template: string): string[] {
 
 /**
  * Renders a template using provided key-value dictionary.
+ * Supports global fallback values for missing CSV variables.
  * Reports missing variables cleanly.
  */
-export function renderTemplate(template: string, data: Record<string, any>): RenderTemplateResult {
+export function renderTemplate(
+  template: string,
+  data: Record<string, any>,
+  fallbackValues?: Record<string, string>
+): RenderTemplateResult {
   if (!template) {
     return { rendered: '', missingVariables: [], usedVariables: [] };
   }
@@ -43,7 +48,12 @@ export function renderTemplate(template: string, data: Record<string, any>): Ren
   let rendered = template;
 
   for (const varName of requiredVars) {
-    const value = data[varName] !== undefined && data[varName] !== null ? String(data[varName]) : undefined;
+    let value = data[varName] !== undefined && data[varName] !== null ? String(data[varName]) : undefined;
+
+    // Check global fallback value if CSV recipient data does not provide a value
+    if ((value === undefined || value.trim() === '') && fallbackValues && fallbackValues[varName] !== undefined && fallbackValues[varName].trim() !== '') {
+      value = fallbackValues[varName].trim();
+    }
 
     if (value === undefined || value.trim() === '') {
       missingVariables.push(varName);

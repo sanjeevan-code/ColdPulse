@@ -15,18 +15,24 @@ export class TemplateService {
 
   public previewForRecipients(
     template: string,
-    recipients: Array<{ id: string; name: string; phone: string; email?: string; customData?: Record<string, any> }>
+    recipients: Array<{ id: string; name: string; phone: string; email?: string; customData?: Record<string, any> }>,
+    fallbackValues?: Record<string, string>,
+    recipientOverrides?: Record<string, Record<string, string>>
   ): PreviewMessageResult[] {
     return recipients.map((rec) => {
-      // Merge base fields into template variables data dictionary
+      const overrides = recipientOverrides?.[rec.id] || {};
+      const customDataObj = typeof rec.customData === 'string' ? JSON.parse(rec.customData) : (rec.customData || {});
+
+      // Merge base fields into template variables data dictionary, plus recipient overrides
       const dataDict: Record<string, any> = {
         name: rec.name,
         phone: rec.phone,
         email: rec.email || '',
-        ...(rec.customData || {}),
+        ...customDataObj,
+        ...overrides,
       };
 
-      const result = renderTemplate(template, dataDict);
+      const result = renderTemplate(template, dataDict, fallbackValues);
 
       return {
         recipientId: rec.id,
